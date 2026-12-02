@@ -6,10 +6,10 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 [[ $(hostname -s) == worker31008 ]] || { echo 'Run on worker31008' >&2; exit 2; }
 if [[ ! -e /.dockerenv ]]; then
-    exec docker exec -i -e BWY_RUNTIME_ROOT="${BWY_RUNTIME_ROOT:-/bwykj_ssd/wangmx/qwen122-runtime}" -e MAX_STEPS="${MAX_STEPS-20}" -e MERGE_LORA="${MERGE_LORA:-false}" -e MASTER_PORT="${MASTER_PORT:-29535}" qwen35_test bash "$repo/examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh" "$@"
+    exec docker exec -i -e BWY_RUNTIME_ROOT="${BWY_RUNTIME_ROOT:-/bwykj_ssd/wangmx/qwen122-runtime}" -e MAX_STEPS="${MAX_STEPS-20}" -e MERGE_LORA="${MERGE_LORA:-false}" -e MASTER_PORT="${MASTER_PORT:-29535}" qwen35_test bash "$repo/examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh" "$@"
 fi
 nodes=(worker31008 worker31013 worker31029 worker31030)
-script="$repo/examples/models/qwen3_5/lora_122b_tuned_node.sh"
+script="$repo/examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_tuned_node.sh"
 for node in "${nodes[@]:1}"; do
     ssh -n -o BatchMode=yes "$node" "test -r '$script' && test -r /bwykj_ssd/datasets/chinatax-qa.jsonl" || exit 1
 done
@@ -29,9 +29,9 @@ mkdir -p "$run/logs"
 cleanup_failed_run() {
     status=$?
     if ((status != 0)); then
-        python "$repo/examples/models/qwen3_5/stop_lora_run.py" "$run"
+        python "$repo/examples/models/qwen3_5/stop_qwen3_5_122b_a10b_lora_run.py" "$run"
         for node in "${nodes[@]:1}"; do
-            ssh -n -o ConnectTimeout=10 "$node" "/usr/bin/python '$repo/examples/models/qwen3_5/stop_lora_run.py' '$run'" || true
+            ssh -n -o ConnectTimeout=10 "$node" "/usr/bin/python '$repo/examples/models/qwen3_5/stop_qwen3_5_122b_a10b_lora_run.py' '$run'" || true
         done
     fi
 }

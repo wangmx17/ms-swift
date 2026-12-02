@@ -11,14 +11,14 @@
 先按实际环境调整启动脚本中的节点、容器、共享路径和权限配置，再从仓库根目录执行：
 
 ```bash
-bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh --check
-bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh
+bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh --check
+bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh
 ```
 
 默认20步，只保存LoRA adapter。启动器从宿主机自动进入容器，再通过SSH同时拉起其它三个节点。需要100步时：
 
 ```bash
-MAX_STEPS=100 bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh
+MAX_STEPS=100 bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh
 ```
 
 `MASTER_PORT`可以覆盖默认端口。`MERGE_LORA=true`请求完整权重合并；本次最佳并行配置只验证了adapter保存，尚未验证完整合并。20步未达到eval_steps=200，因此这两组确认没有执行评估。
