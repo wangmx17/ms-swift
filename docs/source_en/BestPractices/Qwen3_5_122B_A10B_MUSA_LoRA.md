@@ -11,14 +11,14 @@ This example targets four nodes with eight S5000 80GiB GPUs each, using Megatron
 Adapt the node, container, shared-path and permission settings in the launcher to your environment, then run from the repository root:
 
 ```bash
-bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh --check
-bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh
+bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh --check
+bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh
 ```
 
 The default is 20 steps with adapter-only saving. The host entry automatically enters the local container and launches the other three nodes over SSH. For 100 steps:
 
 ```bash
-MAX_STEPS=100 bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh
+MAX_STEPS=100 bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh
 ```
 
 MASTER_PORT overrides the default port. MERGE_LORA=true requests full weight merging; this tuned parallel configuration has only been verified through adapter saving. The 20-step confirmations did not reach eval_steps=200, so evaluation was not performed.

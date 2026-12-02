@@ -8,7 +8,7 @@
 
 ```bash
 python examples/models/qwen3_5/qwen122_optimizations/prepare_runtime.py --archive /path/to/torch_musa_op_extension-master.tar.gz --runtime /bwykj_ssd/wangmx/qwen122-runtime-clean
-BWY_RUNTIME_ROOT=/bwykj_ssd/wangmx/qwen122-runtime-clean MAX_STEPS=3 bash examples/models/qwen3_5/mcore_qwen3_5_122b_4node_tuned_launch.sh
+BWY_RUNTIME_ROOT=/bwykj_ssd/wangmx/qwen122-runtime-clean MAX_STEPS=3 bash examples/models/qwen3_5/mcore_qwen3_5_122b_a10b_lora_4node_tuned_launch.sh
 ```
 
 扩展来源：https://sh-code.mthreads.com/ai/torch_musa_op_extension 。归档SHA256必须为`2d3c65f34d05bf35bb50364a4c5d0af09538750f05adf39afe5c61102d64f727`，请使用新的runtime目录。
