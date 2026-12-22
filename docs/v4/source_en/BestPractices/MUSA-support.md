@@ -2,7 +2,7 @@
 
 ms-swift supports Moore Threads GPUs through [torch_musa](https://github.com/MooreThreads/torch_musa) and [torchada](https://github.com/MooreThreads/torchada). torchada redirects the `torch.cuda.*` APIs to `torch.musa`, and swift imports it automatically when both torch_musa and torchada are installed, so most training/inference scripts run on MUSA without modification.
 
-This document uses **Qwen3.5-4B** as an example to demonstrate LoRA and full-parameter fine-tuning, inference, and LoRA merging with ms-swift on MTT S5000.
+Section 2 covers LoRA and full-parameter fine-tuning, inference, and LoRA merging with **Qwen3.5-4B**. Section 3 shows how to run the v4 fine-tuning scripts for **Qwen2.5-7B-Instruct** on one MTT S5000.
 
 ## 1. Environment Setup
 
@@ -230,3 +230,76 @@ USE_SWIFT_V5=0 swift export \
     --adapters output/Qwen3.5-4B-lora/vx-xxx/checkpoint-xxx \
     --merge_lora true
 ```
+
+## 3. Fine-tune Qwen2.5-7B-Instruct on one MTT S5000
+
+From the repository root, select a GPU visible in your environment. Run this once per shell, replacing `0` with the desired device ID.
+
+```bash
+export MUSA_VISIBLE_DEVICES=0
+```
+
+Run one of the `bash` commands below in the same shell. Each script sets `USE_SWIFT_V5=0`. The exported `MUSA_VISIBLE_DEVICES` takes precedence over `CUDA_VISIBLE_DEVICES=0` in the scripts.
+
+```bash
+# LoRA
+bash examples/v4/train/tuners/lora/train.sh
+
+# LoRA (three datasets)
+bash examples/v4/train/lora_sft.sh
+
+# AdaLoRA
+bash examples/v4/train/tuners/adalora/train.sh
+
+# Adapter
+bash examples/v4/train/tuners/adapter/train.sh
+
+# BOFT
+bash examples/v4/train/tuners/boft/train.sh
+
+# DoRA
+bash examples/v4/train/tuners/dora/train.sh
+
+# OLoRA
+bash examples/v4/train/tuners/olora/train.sh
+
+# PiSSA
+bash examples/v4/train/tuners/pissa/train.sh
+
+# LISA
+bash examples/v4/train/tuners/lisa/train.sh
+
+# NEFTune
+bash examples/v4/train/tuners/neftune/train.sh
+
+# LLaMAPro
+bash examples/v4/train/tuners/llamapro/train.sh
+
+# GaLore
+bash examples/v4/train/tuners/galore/train_galore.sh
+```
+
+On one S5000, the BOFT test covered the first three optimizer steps only. A full epoch and checkpoint saving remain unverified for this run.
+
+OLoRA and PiSSA perform QR decomposition and singular value decomposition, respectively, before training. The first step can take longer to start.
+
+### Environment and training arguments
+
+This section uses Training Suite 2.2.0, torch and torch_musa 2.9.0.post1, torchada 0.1.112, Transformers 5.12.1, PEFT 0.18.0, and datasets 4.8.4. The image includes `training-musa-adaptor` 2.2.0, which detects ms-swift automatically. The commands above keep the default settings for this package.
+
+Each script is configured for one epoch with a per-device batch size of 1 and 16 gradient accumulation steps. The scripts use `swift/self-cognition#1000` for 63 steps, with one exception. The three-dataset LoRA script samples 500 examples each from Chinese Alpaca, English Alpaca, and the self-cognition dataset for 94 steps with a warmup ratio of 0.05.
+
+| Method (full script) | Key arguments |
+|---|---|
+| [LoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lora/train.sh) | `--lora_rank 8`, `--lora_alpha 32` |
+| [LoRA (three datasets)](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/lora_sft.sh) | `--warmup_ratio 0.05` |
+| [AdaLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adalora/train.sh) | `--tuner_type adalora` |
+| [Adapter](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adapter/train.sh) | `--tuner_type adapter` |
+| [BOFT](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/boft/train.sh) | `--tuner_type boft` |
+| [DoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/dora/train.sh) | `--use_dora true` |
+| [OLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/olora/train.sh) | `--init_weights olora` |
+| [PiSSA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/pissa/train.sh) | `--init_weights pissa` |
+| [LISA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lisa/train.sh) | `--lisa_activated_layers 2` |
+| [NEFTune](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/neftune/train.sh) | `--neftune_noise_alpha 15` |
+| [LLaMAPro](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/llamapro/train.sh) | `--llamapro_num_new_blocks 4` |
+| [GaLore](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/galore/train_galore.sh) | `--use_galore true`, `--galore_optim_per_parameter true` |
