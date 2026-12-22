@@ -232,80 +232,73 @@ USE_SWIFT_V5=0 swift export \
 
 ## 3. 在单张 MTT S5000 上微调 Qwen2.5-7B-Instruct
 
-从仓库根目录选择一条命令执行。每个脚本都设置了 `USE_SWIFT_V5=0`，点击方法名可查看完整的 `swift sft` 参数。要切换设备，请将 `MUSA_VISIBLE_DEVICES=0` 中的 `0` 换成当前环境可见的卡号。ms-swift 会优先使用这个值，无需修改脚本里的 `CUDA_VISIBLE_DEVICES=0`。
+在仓库根目录执行以下命令选择一张 GPU。将 `0` 换成当前环境可见的卡号，每个终端只需设置一次。
 
-本节使用 Training Suite 2.2.0、torch 和 torch_musa 2.9.0.post1、torchada 0.1.112、Transformers 5.12.1、PEFT 0.18.0 和 datasets 4.8.4。镜像预装的 `training-musa-adaptor` 2.2.0 默认会自动识别 ms-swift。以下命令沿用镜像的默认设置。
+```bash
+export MUSA_VISIBLE_DEVICES=0
+```
 
-每条命令训练 1 个 epoch，单卡 batch size 为 1，梯度累积 16 步。默认使用 `swift/self-cognition#1000`，共 63 步。三数据集 LoRA 从中英文 Alpaca 和自我认知数据中各取 500 条，共 94 步，预热比例为 0.05。
+在同一终端中选择下面的一条 `bash` 命令运行。每个脚本已设置 `USE_SWIFT_V5=0`。ms-swift 优先使用 `MUSA_VISIBLE_DEVICES`，无需修改脚本中的 `CUDA_VISIBLE_DEVICES=0`。
 
-### 3.1 LoRA、AdaLoRA、Adapter、DoRA、OLoRA 和 PiSSA
+```bash
+# LoRA
+bash examples/v4/train/tuners/lora/train.sh
+
+# LoRA（三个数据集）
+bash examples/v4/train/lora_sft.sh
+
+# AdaLoRA
+bash examples/v4/train/tuners/adalora/train.sh
+
+# Adapter
+bash examples/v4/train/tuners/adapter/train.sh
+
+# BOFT
+bash examples/v4/train/tuners/boft/train.sh
+
+# DoRA
+bash examples/v4/train/tuners/dora/train.sh
+
+# OLoRA
+bash examples/v4/train/tuners/olora/train.sh
+
+# PiSSA
+bash examples/v4/train/tuners/pissa/train.sh
+
+# LISA
+bash examples/v4/train/tuners/lisa/train.sh
+
+# NEFTune
+bash examples/v4/train/tuners/neftune/train.sh
+
+# LLaMAPro
+bash examples/v4/train/tuners/llamapro/train.sh
+
+# GaLore
+bash examples/v4/train/tuners/galore/train_galore.sh
+```
+
+BOFT 在单张 S5000 上已完成前 3 次参数更新，本次未验证完整训练和保存。
 
 OLoRA 和 PiSSA 在训练前分别进行 QR 分解和奇异值分解，首步可能需要较长时间。
 
-**[LoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lora/train.sh)** · `--lora_rank 8`, `--lora_alpha 32`
+### 训练环境和参数
 
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/lora/train.sh
-```
+本节使用 Training Suite 2.2.0、torch 和 torch_musa 2.9.0.post1、torchada 0.1.112、Transformers 5.12.1、PEFT 0.18.0 和 datasets 4.8.4。镜像预装的 `training-musa-adaptor` 2.2.0 默认会自动识别 ms-swift。上述命令沿用该组件的默认设置。
 
-**[LoRA（三个数据集）](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/lora_sft.sh)** · `--warmup_ratio 0.05`
+每个脚本配置为训练 1 个 epoch，单卡 batch size 为 1，梯度累积 16 步。默认使用 `swift/self-cognition#1000`，共 63 步。三数据集 LoRA 从中英文 Alpaca 和自我认知数据中各取 500 条，共 94 步，预热比例为 0.05。
 
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/lora_sft.sh
-```
-
-**[AdaLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adalora/train.sh)** · `--tuner_type adalora`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/adalora/train.sh
-```
-
-**[Adapter](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adapter/train.sh)** · `--tuner_type adapter`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/adapter/train.sh
-```
-
-**[DoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/dora/train.sh)** · `--use_dora true`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/dora/train.sh
-```
-
-**[OLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/olora/train.sh)** · `--init_weights olora`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/olora/train.sh
-```
-
-**[PiSSA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/pissa/train.sh)** · `--init_weights pissa`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/pissa/train.sh
-```
-
-### 3.2 LISA、NEFTune、LLaMAPro 和 GaLore
-
-**[LISA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lisa/train.sh)** · `--lisa_activated_layers 2`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/lisa/train.sh
-```
-
-**[NEFTune](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/neftune/train.sh)** · `--neftune_noise_alpha 15`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/neftune/train.sh
-```
-
-**[LLaMAPro](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/llamapro/train.sh)** · `--llamapro_num_new_blocks 4`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/llamapro/train.sh
-```
-
-**[GaLore](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/galore/train_galore.sh)** · `--use_galore true`, `--galore_optim_per_parameter true`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=4 bash examples/v4/train/tuners/galore/train_galore.sh
-```
+| 方法（点击查看完整脚本） | 关键参数 |
+|---|---|
+| [LoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lora/train.sh) | `--lora_rank 8`, `--lora_alpha 32` |
+| [LoRA（三个数据集）](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/lora_sft.sh) | `--warmup_ratio 0.05` |
+| [AdaLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adalora/train.sh) | `--tuner_type adalora` |
+| [Adapter](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adapter/train.sh) | `--tuner_type adapter` |
+| [BOFT](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/boft/train.sh) | `--tuner_type boft` |
+| [DoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/dora/train.sh) | `--use_dora true` |
+| [OLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/olora/train.sh) | `--init_weights olora` |
+| [PiSSA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/pissa/train.sh) | `--init_weights pissa` |
+| [LISA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lisa/train.sh) | `--lisa_activated_layers 2` |
+| [NEFTune](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/neftune/train.sh) | `--neftune_noise_alpha 15` |
+| [LLaMAPro](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/llamapro/train.sh) | `--llamapro_num_new_blocks 4` |
+| [GaLore](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/galore/train_galore.sh) | `--use_galore true`, `--galore_optim_per_parameter true` |
