@@ -2,7 +2,7 @@
 
 ms-swift 通过 [torch_musa](https://github.com/MooreThreads/torch_musa) 与 [torchada](https://github.com/MooreThreads/torchada) 支持摩尔线程（Moore Threads）GPU。torchada 会把 `torch.cuda.*` 接口重定向到 `torch.musa`，swift 在检测到 torch_musa 与 torchada 均已安装时会自动导入它，因此绝大多数训练/推理脚本无需修改即可在 MUSA 上运行。
 
-第 2 节以 **Qwen3.5-4B** 演示 LoRA 与全参数微调、推理和 LoRA 合并。第 3 节给出 **Qwen2.5-7B-Instruct** 在单张 MTT S5000 上的十种微调示例。
+第 2 节以 **Qwen3.5-4B** 演示 LoRA 与全参数微调、推理和 LoRA 合并。第 3 节介绍如何在单张 MTT S5000 上复用 v4 脚本微调 **Qwen2.5-7B-Instruct**。
 
 ## 1. 环境配置
 
@@ -232,102 +232,104 @@ USE_SWIFT_V5=0 swift export \
 
 ## 3. 在单张 MTT S5000 上微调 Qwen2.5-7B-Instruct
 
-以下 [v4 训练脚本](https://github.com/modelscope/ms-swift/tree/main/examples/v4/train/tuners) 使用 `swift/self-cognition#1000` 训练 1 个 epoch，单卡 batch size 为 1，梯度累积 16 步。之前在 S5000 上验证时，十种配置均完成了 63 步训练。当前版本的脚本仍需在 S5000 上逐项复测。
+从仓库根目录选择一条命令执行。每个脚本都设置了 `USE_SWIFT_V5=0`，点击方法名可查看完整的 `swift sft` 参数。要切换设备，请将 `MUSA_VISIBLE_DEVICES=0` 中的 `0` 换成当前环境可见的卡号。ms-swift 会优先使用这个值，无需修改脚本里的 `CUDA_VISIBLE_DEVICES=0`。
 
-从仓库根目录选择一个示例执行。将 `MUSA_VISIBLE_DEVICES=0` 中的 `0` 换成要使用的卡号。脚本已设置 `USE_SWIFT_V5=0`。加载 torch_musa 和 torchada 时，ms-swift 优先使用显式指定的 `MUSA_VISIBLE_DEVICES`，因此无需修改脚本中的 `CUDA_VISIBLE_DEVICES=0`。点击方法名可查看完整的 `swift sft` 参数。
+本节使用 Training Suite 2.2.0、torch 和 torch_musa 2.9.0.post1、torchada 0.1.112、PEFT 0.18.0 和 datasets 4.8.4。各命令通过 `TRAINING_MUSA_ADAPTOR_AUTOLOAD=0` 关闭 `training-musa-adaptor` 自动加载，并保留验证时使用的 `TORCHADA_FORCE_CUDA_AVAILABLE=1`。这两个设置只对本次命令生效。下文的 Adapter 指 `--tuner_type adapter` 微调方法，与 `training-musa-adaptor` 无关。
 
-### 3.1 启用 training-musa-adaptor
+每条命令训练 1 个 epoch，单卡 batch size 为 1，梯度累积 16 步。默认使用 `swift/self-cognition#1000`，共 63 步。三数据集 LoRA 从中英文 Alpaca 和自我认知数据中各取 500 条，共 94 步，预热比例为 0.05。
 
-AdaLoRA、Adapter、BOFT、DoRA、PiSSA 和 OLoRA 的历史验证环境已安装 `training-musa-adaptor`。请先确认环境中有该包，再用下列命令为本次训练启用它。
+### 3.1 LoRA、AdaLoRA、Adapter、DoRA、OLoRA 和 PiSSA
+
+本组使用 Transformers 5.12.1。OLoRA 和 PiSSA 在训练前分别进行 QR 分解和奇异值分解，首步可能需要较长时间。
+
+**[LoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lora/train.sh)** · `--lora_rank 8`, `--lora_alpha 32`
+
+```bash
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
+bash examples/v4/train/tuners/lora/train.sh
+```
+
+**[LoRA（三个数据集）](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/lora_sft.sh)** · `--warmup_ratio 0.05`
+
+```bash
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
+bash examples/v4/train/lora_sft.sh
+```
 
 **[AdaLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adalora/train.sh)** · `--tuner_type adalora`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/adalora/train.sh
 ```
 
 **[Adapter](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/adapter/train.sh)** · `--tuner_type adapter`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/adapter/train.sh
-```
-
-**[BOFT](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/boft/train.sh)** · `--tuner_type boft`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
-bash examples/v4/train/tuners/boft/train.sh
 ```
 
 **[DoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/dora/train.sh)** · `--use_dora true`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/dora/train.sh
-```
-
-**[PiSSA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/pissa/train.sh)** · `--init_weights pissa`
-
-```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
-bash examples/v4/train/tuners/pissa/train.sh
 ```
 
 **[OLoRA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/olora/train.sh)** · `--init_weights olora`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=1 \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/olora/train.sh
 ```
 
-### 3.2 使用 torchada 并关闭 adaptor 自动加载
+**[PiSSA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/pissa/train.sh)** · `--init_weights pissa`
 
-LISA、NEFTune、LLaMAPro 和 GaLore 此前使用 Training Suite 2.2.0 和 `datasets==4.8.4`。命令保留了当时的 `TORCHADA_FORCE_CUDA_AVAILABLE=1`，使 `torch.cuda.is_available()` 返回 `True`。此设置仅用于复现这组示例，不建议全局开启。
+```bash
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
+bash examples/v4/train/tuners/pissa/train.sh
+```
+
+### 3.2 LISA、NEFTune、LLaMAPro 和 GaLore
+
+本组的单卡验证使用 [ms-swift 4.7.0.dev0](https://github.com/modelscope/ms-swift/tree/d5253cbc5fe3258f143d1826d4078471fa0fc5dc/examples/train/tuners) 和 Transformers 5.16.1。以下命令使用当前仓库的 v4 路径。
 
 **[LISA](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/lisa/train.sh)** · `--lisa_activated_layers 2`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
-TORCHADA_FORCE_CUDA_AVAILABLE=1 \
-OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/lisa/train.sh
 ```
 
 **[NEFTune](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/neftune/train.sh)** · `--neftune_noise_alpha 15`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
-TORCHADA_FORCE_CUDA_AVAILABLE=1 \
-OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/neftune/train.sh
 ```
 
 **[LLaMAPro](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/llamapro/train.sh)** · `--llamapro_num_new_blocks 4`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
-TORCHADA_FORCE_CUDA_AVAILABLE=1 \
-OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/llamapro/train.sh
 ```
 
 **[GaLore](https://github.com/modelscope/ms-swift/blob/main/examples/v4/train/tuners/galore/train_galore.sh)** · `--use_galore true`, `--galore_optim_per_parameter true`
 
 ```bash
-MUSA_VISIBLE_DEVICES=0 \
-TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
-TORCHADA_FORCE_CUDA_AVAILABLE=1 \
-OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} \
+MUSA_VISIBLE_DEVICES=0 TRAINING_MUSA_ADAPTOR_AUTOLOAD=0 \
+TORCHADA_FORCE_CUDA_AVAILABLE=1 OMP_NUM_THREADS=4 \
 bash examples/v4/train/tuners/galore/train_galore.sh
 ```
